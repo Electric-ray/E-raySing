@@ -95,6 +95,8 @@ interface SongDao {
 
     @Query("UPDATE songs SET hasLyrics = 1 WHERE songNo IN (:nos)")
     suspend fun markLyrics(nos: List<Int>)
+    @Query("UPDATE songs SET hasLyrics = :has WHERE songNo = :songNo")
+    suspend fun setHasLyrics(songNo: Int, has: Boolean)
 
     @Query("SELECT * FROM songs WHERE songNo = :no ORDER BY path")
     suspend fun byNumber(no: Int): List<Song>

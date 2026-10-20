@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.eraysing.ERayApp
+import com.example.eraysing.NowPlaying
 import com.example.eraysing.UiPrefs
 import com.example.eraysing.data.LyricsLoader
 import com.example.nukedsc55.MidiFilePlayer
@@ -54,7 +56,14 @@ fun PlayerScreen(app: ERayApp, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     // ── 가사 ──
     val loader = remember { LyricsLoader() }
     var lyrics by remember { mutableStateOf<LyricsLoader.Result?>(null) }
-    LaunchedEffect(now) {
+    var editLyrics by remember { mutableStateOf(false) }
+
+    fun reloadLyrics(no: Int?) {
+        if (no != null) { /* 아래 LaunchedEffect 의 트리거로 쓰기 위해 별도 상태를 둔다 */ }
+    }
+    var lyricVersion by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(now, lyricVersion) {
         lyrics = null
         val no = now.songNo
         if (no != null) lyrics = loader.load(no)
@@ -68,12 +77,26 @@ fun PlayerScreen(app: ERayApp, onClose: () -> Unit, onOpenQueue: () -> Unit) {
         scroll.animateScrollTo(target, tween(durationMillis = 300, easing = LinearEasing))
     }
 
+    // 편집 화면: 재생 화면 위에 전체를 덮어 띄운다
+    val currentLyrics = lyrics
+    if (editLyrics && currentLyrics != null) {
+        LyricsEditor(app = app, now = now, initialLyrics = currentLyrics) {
+            editLyrics = false
+            lyricVersion++ // 닫으면 가사 다시 로드
+        }
+        return
+    }
+
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             // 상단: 닫기 + 가사 옵션
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onClose) { Text("▼ 닫기") }
                 Spacer(Modifier.weight(1f))
+                TextButton(
+                    enabled = lyrics != null,
+                    onClick = { editLyrics = true }
+                ) { Text("편집") }
                 TextButton(
                     enabled = prefs.lyricSizeSp > UiPrefs.MIN_LYRIC_SP,
                     onClick = { prefs.updateLyricSize(prefs.lyricSizeSp - 2) }

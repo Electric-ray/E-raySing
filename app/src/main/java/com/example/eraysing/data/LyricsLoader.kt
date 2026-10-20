@@ -65,4 +65,41 @@ class LyricsLoader(private val dirOverride: File? = null) {
             Result.Failed(e.message ?: "읽기 실패")
         }
     }
+
+    /**
+     * 가사 텍스트를 저장한다.
+     * - 파일이 이미 있으면 같은 파일(같은 인코딩)에 덮어쓴다.
+     * - 없으면 가사 폴더 바로 아래에 `곡번호.txt` (UTF-8) 로 새로 만든다.
+     * @return 저장된 파일 (DB hasLyrics 갱신에 사용)
+     */
+    suspend fun save(songNo: Int, text: String): File = withContext(Dispatchers.IO) {
+        val lyricsDir = dir
+        lyricsDir.mkdirs()
+        val target = fileFor(songNo) ?: File(lyricsDir, "$songNo.txt")
+        val charset = if (target.exists()) detectCharset(target) else Charsets.UTF_8
+        target.writeText(text, charset)
+        // 저장한 파일이 목록에 없으면 목록에 추가 (하위 폴더 탐색 캐시에도 반영)
+        LyricsIndex.invalidate()
+        target
+    }
+
+    /** 가사 파일을 삭제한다. */
+    suspend fun delete(songNo: Int): Boolean = withContext(Dispatchers.IO) {
+        val f = fileFor(songNo) ?: return@withContext false
+        val ok = f.delete()
+        if (ok) LyricsIndex.invalidate()
+        ok
+    }
+
+    /** 기존 파일의 인코딩을 추측한다 (저장 시 원래 인코딩 유지용) */
+    private fun detectCharset(f: File): java.nio.charset.Charset {
+        val bytes = runCatching { f.readBytes() }.getOrNull() ?: return Charsets.UTF_8
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+            Charsets.UTF_8
+        } catch (_: Exception) { cp949() }
+    }
 }
