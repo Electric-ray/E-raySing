@@ -28,6 +28,7 @@ import com.example.eraysing.ERayApp
 import com.example.eraysing.UiPrefs
 import com.example.eraysing.PlaybackController
 import com.example.eraysing.data.FolderPaths
+import com.example.eraysing.data.LyricsLogRow
 import com.example.eraysing.data.Paths
 import com.example.eraysing.data.SongScanner
 import com.example.nukedsc55.GearmulatorEngine
@@ -56,6 +57,7 @@ fun SettingsScreen(app: ERayApp) {
     var lyricCount by remember { mutableIntStateOf(0) }
     var showModelDialog by remember { mutableStateOf(false) }
     var confirmQuit by remember { mutableStateOf(false) }
+    var showLyricsLog by remember { mutableStateOf(false) }
 
     // 폴더 위치 (기본값 또는 사용자 지정)
     var midiPath by remember { mutableStateOf(Paths.midiDir().absolutePath) }
@@ -164,6 +166,8 @@ fun SettingsScreen(app: ERayApp) {
             dismissButton = { TextButton(onClick = { manualTarget = null }) { Text("취소") } }
         )
     }
+
+    if (showLyricsLog) LyricsLogDialog(app) { showLyricsLog = false }
 
     if (confirmQuit) {
         AlertDialog(
@@ -289,6 +293,7 @@ fun SettingsScreen(app: ERayApp) {
         Text("곡 폴더: $midiPath", style = MaterialTheme.typography.bodySmall)
         Text("가사 폴더: $lyricsPath", style = MaterialTheme.typography.bodySmall)
         Text("곡 ${dbCount}곡 · 가사 연결 ${lyricCount}곡", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { showLyricsLog = true }) { Text("가사 로그 확인") }
         Text("ROM 폴더: Download/rom_gearmulator, Download/rom_mu2000", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -363,4 +368,81 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
 private fun SectionTitle(t: String) {
     HorizontalDivider()
     Text(t, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+}
+/** 가사 로그 확인 다이얼로그 */
+@Composable
+private fun LyricsLogDialog(app: ERayApp, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var rows by remember { mutableStateOf<List<LyricsLogRow>?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { rows = withContext(Dispatchers.IO) { app.db.lyricsLogDao().recentAll() } }
+
+    val fmt = remember { java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.KOREA) }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("로그 전체 삭제") },
+            text = { Text("가사 변경 로그를 모두 지울까요?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) { app.db.lyricsLogDao().deleteAll() }
+                        rows = emptyList()
+                    }
+                }) { Text("삭제") }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("취소") } }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("가사 변경 로그", Modifier.weight(1f))
+                val cnt = rows?.size ?: 0
+                if (cnt > 0) TextButton(onClick = { confirmClear = true }) { Text("전체 삭제") }
+            }
+        },
+        text = {
+            val r = rows
+            when {
+                r == null -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                r.isEmpty() -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
+                    Text("가사 변경 기록이 없습니다", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                else -> Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                    r.forEach { row ->
+                        val color = when (row.action) {
+                            "추가" -> MaterialTheme.colorScheme.primary
+                            "수정" -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.error
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "[%s]  %05d번".format(row.action, row.songNo),
+                                    color = color,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Text(row.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                Text(
+                                    fmt.format(java.util.Date(row.changedAt)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("닫기") } }
+    )
 }

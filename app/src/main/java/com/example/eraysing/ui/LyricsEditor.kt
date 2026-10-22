@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.eraysing.ERayApp
 import com.example.eraysing.NowPlaying
+import com.example.eraysing.data.LyricsLogRow
 import com.example.eraysing.data.LyricsLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,6 +31,8 @@ import kotlinx.coroutines.withContext
  * 가사 편집 화면.
  * - 가사가 있으면 그 내용을 불러와 편집하고 원래 파일에 덮어쓴다 (인코딩 유지).
  * - 가사가 없으면 빈 편집기를 열고, 저장하면 가사 폴더에 `곡번호.txt` (UTF-8) 로 만든다.
+ * - 내용을 모두 지우고 저장하면 기존 가사 파일을 삭제한다.
+ * - 저장/삭제 시 가사 변경 로그를 DB 에 기록한다.
  * - 저장 후 DB 의 hasLyrics 를 갱신하고 재생 화면의 가사도 자동으로 다시 로드된다.
  * - 뒤로가기 또는 `취소` 누를 때 변경이 있으면 확인 창을 띄운다.
  */
@@ -44,7 +47,6 @@ fun LyricsEditor(
     val scope = rememberCoroutineScope()
     val loader = remember { LyricsLoader() }
 
-    // 초기값: Found 이면 본문, 아니면 빈 문자열
     val initial = if (initialLyrics is LyricsLoader.Result.Found) initialLyrics.text else ""
     var field by remember { mutableStateOf(TextFieldValue(initial)) }
     var saving by remember { mutableStateOf(false) }
@@ -68,6 +70,7 @@ fun LyricsEditor(
 
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+
             // ── 상단 바 ──
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -90,13 +93,24 @@ fun LyricsEditor(
                     onClick = {
                         val no = now.songNo ?: return@Button
                         val text = field.text.trimEnd()
+
                         if (text.isBlank()) {
-                            // 내용이 비어 있으면 가사 파일 삭제(또는 아무것도 안 함)
+                            // 내용이 비어 있으면 기존 가사 삭제, 없으면 아무것도 안 함
                             if (initialLyrics is LyricsLoader.Result.Found) {
                                 scope.launch {
                                     saving = true
                                     runCatching { loader.delete(no) }
-                                    app.db.songDao().setHasLyrics(no, false)
+                                    withContext(Dispatchers.IO) {
+                                        app.db.songDao().setHasLyrics(no, false)
+                                        app.db.lyricsLogDao().insert(
+                                            LyricsLogRow(
+                                                songNo = no, title = now.title,
+                                                action = "삭제",
+                                                changedAt = System.currentTimeMillis()
+                                            )
+                                        )
+                                        app.db.lyricsLogDao().trimOld()
+                                    }
                                     saving = false
                                     Toast.makeText(ctx, "가사 파일을 삭제했습니다", Toast.LENGTH_SHORT).show()
                                     onDismiss()
@@ -106,12 +120,25 @@ fun LyricsEditor(
                             }
                             return@Button
                         }
+
+                        // 저장
+                        val isNew = initialLyrics !is LyricsLoader.Result.Found
                         scope.launch {
                             saving = true
                             val result = runCatching {
-                                val f = loader.save(no, text)
-                                withContext(Dispatchers.IO) { app.db.songDao().setHasLyrics(no, true) }
-                                f.name
+                                val savedFile = loader.save(no, text)
+                                withContext(Dispatchers.IO) {
+                                    app.db.songDao().setHasLyrics(no, true)
+                                    app.db.lyricsLogDao().insert(
+                                        LyricsLogRow(
+                                            songNo = no, title = now.title,
+                                            action = if (isNew) "추가" else "수정",
+                                            changedAt = System.currentTimeMillis()
+                                        )
+                                    )
+                                    app.db.lyricsLogDao().trimOld()
+                                }
+                                savedFile.name
                             }
                             saving = false
                             result.onSuccess { fname ->
@@ -138,9 +165,7 @@ fun LyricsEditor(
             HorizontalDivider()
 
             // ── 편집 영역 ──
-            Box(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 if (field.text.isEmpty()) {
                     Text(
                         "여기에 가사를 입력하세요…",
@@ -151,7 +176,10 @@ fun LyricsEditor(
                 BasicTextField(
                     value = field,
                     onValueChange = { field = it },
-                    modifier = Modifier.fillMaxSize().focusRequester(focus).verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusRequester(focus)
+                        .verticalScroll(rememberScrollState()),
                     textStyle = TextStyle(
                         fontSize = 18.sp,
                         lineHeight = (18 * 1.6f).sp,
@@ -164,6 +192,5 @@ fun LyricsEditor(
         }
     }
 
-    // 화면이 열리면 키보드와 포커스
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }

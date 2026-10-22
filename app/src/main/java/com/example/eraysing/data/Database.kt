@@ -71,6 +71,16 @@ data class PlaylistSummary(val id: Long, val name: String, val createdAt: Long, 
 
 data class FileState(val path: String, val modified: Long, val size: Long)
 
+/** 가사 변경 로그 */
+@Entity(tableName = "lyrics_log", indices = [Index("songNo"), Index("changedAt")])
+data class LyricsLogRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val songNo: Int,
+    val title: String,
+    val action: String,      // "추가" | "수정" | "삭제"
+    val changedAt: Long      // System.currentTimeMillis()
+)
+
 data class SingerCount(val singer: String, val cnt: Int)
 
 @Dao
@@ -148,6 +158,24 @@ abstract class QueueDao {
 }
 
 @Dao
+abstract class LyricsLogDao {
+    @Insert
+    abstract suspend fun insert(row: LyricsLogRow)
+
+    @Query("SELECT * FROM lyrics_log ORDER BY changedAt DESC LIMIT 500")
+    abstract suspend fun recentAll(): List<LyricsLogRow>
+
+    @Query("SELECT COUNT(*) FROM lyrics_log")
+    abstract suspend fun count(): Int
+
+    @Query("DELETE FROM lyrics_log")
+    abstract suspend fun deleteAll()
+
+    @Query("DELETE FROM lyrics_log WHERE id NOT IN (SELECT id FROM lyrics_log ORDER BY changedAt DESC LIMIT 1000)")
+    abstract suspend fun trimOld()
+}
+
+@Dao
 abstract class PlaylistDao {
     @Query(
         """SELECT p.id AS id, p.name AS name, p.createdAt AS createdAt,
@@ -191,11 +219,12 @@ abstract class PlaylistDao {
     }
 }
 
-@Database(entities = [Song::class, QueueRow::class, PlaylistRow::class, PlaylistItemRow::class], version = 3, exportSchema = false)
+@Database(entities = [Song::class, QueueRow::class, PlaylistRow::class, PlaylistItemRow::class, LyricsLogRow::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun songDao(): SongDao
     abstract fun queueDao(): QueueDao
     abstract fun playlistDao(): PlaylistDao
+    abstract fun lyricsLogDao(): LyricsLogDao
 
     companion object {
         /** v1 → v2: 예약 목록 테이블 추가 (곡 인덱스는 그대로 유지) */
@@ -225,10 +254,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 → v4: 가사 변경 로그 테이블 추가 (기존 데이터는 그대로 유지) */
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lyrics_log` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`songNo` INTEGER NOT NULL, `title` TEXT NOT NULL, `action` TEXT NOT NULL, " +
+                    "`changedAt` INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lyrics_log_songNo` ON `lyrics_log` (`songNo`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lyrics_log_changedAt` ON `lyrics_log` (`changedAt`)")
+            }
+        }
+
         @Volatile private var inst: AppDatabase? = null
         fun get(ctx: Context): AppDatabase = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "eraysing.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { inst = it }
         }
     }
