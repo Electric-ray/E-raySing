@@ -150,6 +150,10 @@ docs/                                개발 노트 (엔진 분석, 릴리스 후
 - 앱을 종료하는 순간 재생 중이던 곡은 예약 목록에 없으므로 다음 실행 때 복원되지 않습니다.
 - arm64-v8a 전용입니다.
 
+## Windows 데스크톱 판
+
+같은 엔진·앱 로직을 Windows 11(x64)에서 쓰는 버전이 [`desktop/`](desktop/README.md) 에 있습니다.
+빌드 방법, 폴더 지정(ROM·곡·가사), Android 판과의 차이는 [`desktop/README.md`](desktop/README.md) 를 참고하세요.
 ## 라이선스와 크레딧
 
 - **E-raySing: GNU GPL v3** — [`LICENSE`](LICENSE). Copyright (C) 2026 전기가오리

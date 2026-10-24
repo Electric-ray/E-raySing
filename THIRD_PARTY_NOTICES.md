@@ -54,3 +54,16 @@ MAME 전체는 GPL 이지만, S-MU2000 은 BSD-3-Clause 헤더가 붙은 개별 
 - **MIDI 반주 파일, 가사 파일**: 해당 권리자의 저작물입니다. 이 프로젝트는 데이터를 제공하지 않으며, 합법적으로 보유한 자료만 사용하세요.
 
 Roland, Yamaha 및 각 제품명은 해당 회사의 상표입니다. 이 프로젝트는 어떤 제조사와도 제휴·후원 관계가 없습니다.
+
+## 3. Windows 데스크톱 판 (`desktop/`)
+
+| 구성요소 | 라이선스 | 위치 | 비고 |
+| --- | --- | --- | --- |
+| [miniaudio](https://github.com/mackron/miniaudio) 0.11.22 (David Reid) | Public Domain / MIT-0 (택일) | `desktop/native/third_party/miniaudio.h` | WASAPI 오디오 출력. 헤더 끝의 라이선스 문구 참고 |
+| [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) (JetBrains) | Apache-2.0 | Gradle 의존성 | 화면 |
+| Kotlin / kotlinx.coroutines | Apache-2.0 | Gradle 의존성 | |
+| [sqlite-jdbc](https://github.com/xerial/sqlite-jdbc) (Xerial) | Apache-2.0 (SQLite 자체는 퍼블릭 도메인) | Gradle 의존성 | 곡 인덱스 DB |
+| Eclipse Temurin / OpenJDK 런타임 | GPL-2.0 + Classpath Exception | 배포 폴더의 `runtime/` (빌드 시 생성) | jpackage 로 포함 |
+| Microsoft Visual C++ 런타임 DLL | Microsoft 재배포 가능 파일 (Visual Studio 라이선스 조건) | 배포 폴더의 `app/resources/` (빌드 시 생성) | `msvcp140.dll` 등 |
+
+데스크톱 판의 JNI 브리지(`desktop/native/*.cpp`)는 저장소 라이선스(GPL-3.0)를 따릅니다.

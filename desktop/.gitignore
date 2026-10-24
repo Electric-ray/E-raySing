@@ -1,0 +1,8 @@
+# build outputs
+native-build/
+native-out/
+resources/
+build/
+.gradle/
+.kotlin/
+*.log
