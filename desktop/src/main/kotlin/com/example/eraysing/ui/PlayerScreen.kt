@@ -47,7 +47,7 @@ fun PlayerScreen(app: ERayApp, onClose: () -> Unit, onOpenQueue: () -> Unit) {
         while (true) {
             if (!seeking) { pos = pb.positionMs; dur = pb.durationMs }
             if (pb.playState != MidiFilePlayer.State.PLAYING) break
-            delay(200)
+            delay(if (now.syncedLyrics != null) 50 else 200) // 글자 칠하기는 더 촘촘하게
         }
     }
 
@@ -64,13 +64,17 @@ fun PlayerScreen(app: ERayApp, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     LaunchedEffect(now, lyricVersion) {
         lyrics = null
         val no = now.songNo
-        if (no != null) lyrics = loader.load(no)
+        var r: LyricsLoader.Result? = if (no != null) loader.load(no) else null
+        // 가사 폴더에 곡번호.txt 가 없으면 .okm/.okw 에 들어 있던 가사를 대신 보여 준다
+        val emb = now.embeddedLyrics
+        if ((r == null || r is LyricsLoader.Result.Missing) && emb != null) r = LyricsLoader.Result.Found(emb)
+        lyrics = r
     }
     val scroll = rememberScrollState()
     LaunchedEffect(now) { scroll.scrollTo(0) }
     // 곡 진행률에 비례해 자동 스크롤 (시간 정보가 없는 일반 텍스트 가사용). 손으로 스크롤하는 동안은 건너뛴다.
     LaunchedEffect(pos, prefs.autoScroll, lyrics) {
-        if (!prefs.autoScroll || lyrics !is LyricsLoader.Result.Found || dur <= 0 || scroll.isScrollInProgress) return@LaunchedEffect
+        if (!prefs.autoScroll || lyrics !is LyricsLoader.Result.Found || dur <= 0 || scroll.isScrollInProgress || now.syncedLyrics != null) return@LaunchedEffect
         val target = (scroll.maxValue * (pos.toFloat() / dur)).toInt()
         scroll.animateScrollTo(target, tween(durationMillis = 300, easing = LinearEasing))
     }
@@ -92,7 +96,7 @@ fun PlayerScreen(app: ERayApp, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 TextButton(onClick = onClose) { Text("▼ 닫기") }
                 Spacer(Modifier.weight(1f))
                 TextButton(
-                    enabled = lyrics != null,
+                    enabled = lyrics != null && now.songNo != null,
                     onClick = { editLyrics = true }
                 ) { Text("편집") }
                 TextButton(
@@ -122,14 +126,27 @@ fun PlayerScreen(app: ERayApp, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
 
+            // 글자 칠하기 지연 조절 (싱크가 있는 곡만): 칠하기가 노래보다 빠르면 +, 느리면 −
+            if (now.syncedLyrics != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { prefs.updateLyricDelay(prefs.lyricDelayMs - 100) }) { Text("싱크 −") }
+                    Text("가사 지연 ${prefs.lyricDelayMs}ms", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { prefs.updateLyricDelay(prefs.lyricDelayMs + 100) }) { Text("싱크 +") }
+                }
+            }
             // 가사 (남는 공간 전부)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val l = lyrics
+                val synced = now.syncedLyrics
                 when {
-                    now.songNo == null -> LyricsMessage("곡번호를 알 수 없는 파일이라 가사를 찾을 수 없습니다")
+                    now.songNo == null && now.embeddedLyrics == null -> LyricsMessage("곡번호를 알 수 없는 파일이라 가사를 찾을 수 없습니다")
                     l == null -> LyricsMessage("가사 불러오는 중...")
                     l is LyricsLoader.Result.Missing -> LyricsMessage("가사 파일이 없습니다 (곡번호 ${now.songNo})")
                     l is LyricsLoader.Result.Failed -> LyricsMessage("가사를 읽지 못했습니다: ${l.message}")
+                    // .okm 내장 가사를 보여 주는 중이고 글자 싱크가 있으면 곡 진행에 맞춰 칠한다
+                    l is LyricsLoader.Result.Found && synced != null && l.text == now.embeddedLyrics -> SyncedLyricsView(
+                        synced, pos - prefs.lyricDelayMs, prefs.lyricSizeSp, prefs.autoScroll, Modifier.fillMaxSize()
+                    )
                     l is LyricsLoader.Result.Found -> Text(
                         l.text,
                         fontSize = prefs.lyricSizeSp.sp, lineHeight = (prefs.lyricSizeSp * 1.55f).sp,

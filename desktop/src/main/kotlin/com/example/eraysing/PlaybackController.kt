@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.eraysing.data.OkmFile
 import com.example.eraysing.data.QueueRow
+import com.example.eraysing.data.SyncedLyrics
 import com.example.eraysing.data.Song
 import com.example.nukedsc55.GearmulatorEngine
 import com.example.nukedsc55.IEngine
@@ -244,7 +246,17 @@ class PlaybackController() {
 
     private suspend fun startBytes(bytes: ByteArray, now: NowPlaying) {
         if (!ensureEngine()) { userStopped = true; fireChanged(); return }
-        val seq = withContext(Dispatchers.Default) { runCatching { SmfParser.parse(bytes) }.getOrNull() }
+        // .okm/.okw 는 XOR 로 가린 SMF + 내장 가사. 시그니처로 판별하므로 임시 복사본(.mid)도 처리된다.
+        val isOkm = OkmFile.isOkm(bytes)
+        val okm = if (isOkm) withContext(Dispatchers.Default) { OkmFile.parse(bytes) } else null
+        if (isOkm && okm == null) {
+            resetTranspose()
+            status = "OKM 해석 실패: ${now.title}"
+            onTrackFinished?.invoke()
+            return
+        }
+        val smfBytes = okm?.smf ?: bytes
+        val seq = withContext(Dispatchers.Default) { runCatching { SmfParser.parse(smfBytes) }.getOrNull() }
         if (seq == null) {
             resetTranspose()
             status = "MIDI 해석 실패: ${now.title}"
@@ -253,7 +265,11 @@ class PlaybackController() {
         }
         resetTranspose() // 새 곡을 올리기 전에 반드시 원음으로
         player.load(seq)
-        current = now
+        current = if (okm != null) now.copy(
+            // 제목을 못 얻은 곡(곡번호·가수 없음)은 파일 안의 제목으로 대신한다
+            title = if (now.songNo == null && now.singer.isEmpty() && okm.title.isNotBlank()) okm.title else now.title,
+            embeddedLyrics = okm.lyrics.ifBlank { null }, syncedLyrics = okm.synced
+        ) else now
         player.play()
         fireChanged()
     }
@@ -326,4 +342,12 @@ class PlaybackController() {
 }
 
 /** 지금 재생 중인 곡의 표시 정보. songNo 로 가사 파일(곡번호.txt)을 연결한다. */
-data class NowPlaying(val title: String, val singer: String, val songNo: Int?)
+data class NowPlaying(
+    val title: String,
+    val singer: String,
+    val songNo: Int?,
+    /** .okm/.okw 파일에 들어 있던 가사. 가사 폴더에 곡번호.txt 가 없을 때 대신 보여 준다. */
+    val embeddedLyrics: String? = null,
+    /** 위 내장 가사에 글자 단위 시각이 붙어 있으면(.okm 가사 싱크) 곡 진행에 맞춰 칠할 수 있다. */
+    val syncedLyrics: SyncedLyrics? = null
+)

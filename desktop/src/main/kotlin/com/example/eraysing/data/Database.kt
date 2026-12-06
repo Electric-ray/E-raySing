@@ -36,7 +36,7 @@ data class PlaylistItemRow(
 )
 
 data class PlaylistSummary(val id: Long, val name: String, val createdAt: Long, val cnt: Int)
-data class FileState(val path: String, val modified: Long, val size: Long)
+data class FileState(val path: String, val modified: Long, val size: Long, val title: String = "")
 data class LyricsLogRow(val id: Long = 0, val songNo: Int, val title: String, val action: String, val changedAt: Long)
 data class SingerCount(val singer: String, val cnt: Int)
 
@@ -140,7 +140,7 @@ class SongDao(private val db: Db) {
     )
 
     suspend fun fileStates(): List<FileState> = withContext(Dispatchers.IO) {
-        db.query("SELECT path, modified, size FROM songs") { FileState(it.getString(1), it.getLong(2), it.getLong(3)) }
+        db.query("SELECT path, modified, size, title FROM songs") { FileState(it.getString(1), it.getLong(2), it.getLong(3), it.getString(4) ?: "") }
     }
 
     suspend fun upsertAll(songs: List<Song>) = withContext(Dispatchers.IO) {

@@ -95,7 +95,7 @@ suspend fun pickFolder(title: String, start: File? = null): File? = withContext(
 suspend fun pickMidiFiles(title: String = "MIDI 파일 선택"): List<File> = withContext(Dispatchers.Main) {
     val dlg = FileDialog(null as Frame?, title, FileDialog.LOAD).apply {
         isMultipleMode = true
-        setFilenameFilter { _, name -> name.lowercase().let { it.endsWith(".mid") || it.endsWith(".midi") || it.endsWith(".kar") } }
+        setFilenameFilter { _, name -> name.lowercase().let { it.endsWith(".mid") || it.endsWith(".midi") || it.endsWith(".kar") || it.endsWith(".okm") || it.endsWith(".okw") } }
         isVisible = true
     }
     dlg.files?.toList() ?: emptyList()

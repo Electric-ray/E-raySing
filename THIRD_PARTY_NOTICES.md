@@ -67,3 +67,9 @@ Roland, Yamaha 및 각 제품명은 해당 회사의 상표입니다. 이 프로
 | Microsoft Visual C++ 런타임 DLL | Microsoft 재배포 가능 파일 (Visual Studio 라이선스 조건) | 배포 폴더의 `app/resources/` (빌드 시 생성) | `msvcp140.dll` 등 |
 
 데스크톱 판의 JNI 브리지(`desktop/native/*.cpp`)는 저장소 라이선스(GPL-3.0)를 따릅니다.
+
+## JMPlayer 포맷 분석 기록 (.OKA/.OKM/.OKW)
+
+- 작성: JJOME (GitHub jihodaya) — https://github.com/jihodaya/jmplayer
+- 포맷 문서(docs/formats/oka-okm-okw.md): CC BY 4.0 — 컨테이너 구조(0xA8 XOR, 헤더 오프셋, 가사 싱크/텍스트 블록)를 참고했다.
+- 소스 코드(okafilehandler.cpp의 Johab 조합형 디코더 표): MIT License — `data/OkmFile.kt`에 Kotlin으로 옮겼다.

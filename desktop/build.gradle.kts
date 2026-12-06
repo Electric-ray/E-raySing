@@ -26,8 +26,12 @@ val syncShared by tasks.registering(Sync::class) {
         into("com/example/nukedsc55")
     }
     from("../app/src/main/java/com/example/eraysing/data") {
-        include("FileNameParser.kt", "Hangul.kt", "LyricsIndex.kt", "LyricsLoader.kt")
+        include("FileNameParser.kt", "Hangul.kt", "LyricsIndex.kt", "LyricsLoader.kt", "OkmFile.kt")
         into("com/example/eraysing/data")
+    }
+    from("../app/src/main/java/com/example/eraysing/ui") {
+        include("SyncedLyricsView.kt")
+        into("com/example/eraysing/ui")
     }
     into(sharedOut)
 }
@@ -43,7 +47,7 @@ compose.desktop {
             packageName = "E-raySing"
             // jlink 최소 런타임에 빠지기 쉬운 모듈 (SQLite JDBC 는 java.sql 필요)
             modules("java.sql", "java.naming", "jdk.unsupported", "java.management")
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             windows { menuGroup = "E-raySing"; shortcut = true }
         }
@@ -56,5 +60,14 @@ tasks.register<JavaExec>("checkApp") {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("com.example.eraysing.desktop.HeadlessCheckKt")
     args(project.findProperty("engine")?.toString() ?: "emu88")
+    jvmArgs("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Djava.awt.headless=true")
+}
+
+// OKM/OKW 지원 점검: gradlew checkOkm -Pengine=smu2000|emu88 -Pdir=<.okm 폴더>
+tasks.register<JavaExec>("checkOkm") {
+    group = "verification"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("com.example.eraysing.desktop.OkmCheckKt")
+    args(project.findProperty("engine")?.toString() ?: "smu2000", project.findProperty("dir")?.toString() ?: "")
     jvmArgs("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Djava.awt.headless=true")
 }

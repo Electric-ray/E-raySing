@@ -69,7 +69,7 @@ data class PlaylistItemRow(
 
 data class PlaylistSummary(val id: Long, val name: String, val createdAt: Long, val cnt: Int)
 
-data class FileState(val path: String, val modified: Long, val size: Long)
+data class FileState(val path: String, val modified: Long, val size: Long, val title: String = "")
 
 /** 가사 변경 로그 */
 @Entity(tableName = "lyrics_log", indices = [Index("songNo"), Index("changedAt")])
@@ -85,7 +85,7 @@ data class SingerCount(val singer: String, val cnt: Int)
 
 @Dao
 interface SongDao {
-    @Query("SELECT path, modified, size FROM songs")
+    @Query("SELECT path, modified, size, title FROM songs")
     suspend fun fileStates(): List<FileState>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

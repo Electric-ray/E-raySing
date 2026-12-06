@@ -93,7 +93,7 @@ class ReservationQueue(private val app: ERayApp) {
         val parsed = FileNameParser.parse(name)
         return QueueRow(
             id, 0, copy.absolutePath, parsed?.songNo,
-            parsed?.title ?: FileNameParser.stripExtension(name), parsed?.singer ?: "", true
+            parsed?.title ?: com.example.eraysing.data.OkmFile.peekTitle(copy) ?: FileNameParser.stripExtension(name), parsed?.singer ?: "", true
         )
     }
 

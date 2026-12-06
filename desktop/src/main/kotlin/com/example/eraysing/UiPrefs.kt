@@ -12,6 +12,8 @@ class UiPrefs() {
     companion object {
         const val MIN_LYRIC_SP = 14
         const val MAX_LYRIC_SP = 44
+        const val MIN_LYRIC_DELAY = -1000
+        const val MAX_LYRIC_DELAY = 3000
         const val MAX_KEY_RANGE = 24 // MidiFilePlayer.MAX_TRANSPOSE 와 같은 값
     }
 
@@ -41,6 +43,18 @@ class UiPrefs() {
     fun updateKeepScreenOn(on: Boolean) {
         keepScreenOn = on
         prefs.edit().putBoolean("keepScreenOn", on).apply()
+    }
+
+    /**
+     * 글자 칠하기 지연(ms). 재생 위치는 "MIDI 를 엔진에 보낸 시각"이라 실제 소리는 엔진/오디오 버퍼만큼 늦게 나온다.
+     * 그만큼 칠하기를 늦춰야 노래와 맞는다. 기기·엔진마다 달라서 재생 화면에서 들으면서 조절한다.
+     */
+    var lyricDelayMs by mutableIntStateOf(prefs.getInt("lyricDelayMs", 700).coerceIn(MIN_LYRIC_DELAY, MAX_LYRIC_DELAY))
+        private set
+
+    fun updateLyricDelay(ms: Int) {
+        lyricDelayMs = ms.coerceIn(MIN_LYRIC_DELAY, MAX_LYRIC_DELAY)
+        prefs.edit().putInt("lyricDelayMs", lyricDelayMs).apply()
     }
 
     fun updateAutoScroll(on: Boolean) {

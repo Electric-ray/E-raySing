@@ -17,7 +17,7 @@ data class ParsedSong(
  */
 object FileNameParser {
 
-    private val EXTS = listOf(".midi", ".mid", ".kar")
+    private val EXTS = listOf(".midi", ".mid", ".kar", ".okm", ".okw")
 
     fun isMidiFile(name: String): Boolean {
         val l = name.lowercase()

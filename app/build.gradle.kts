@@ -13,8 +13,8 @@ android {
         applicationId = "com.example.eraysing"
         minSdk        = 29          // Android 10 (LG 벨벳 기본 OS)
         targetSdk     = 36
-        versionCode   = 11
-        versionName   = "1.0.1"
+        versionCode   = 12
+        versionName   = "1.1.0"
 
         ndkVersion = "28.2.13676358"
         ndk { abiFilters += listOf("arm64-v8a") }

@@ -80,10 +80,16 @@ class SongScanner(
                 val modified = f.lastModified()
                 val size = f.length()
                 val st = existing[path]
-                if (st == null || st.modified != modified || st.size != size) {
+                // 예전 스캔에서 파일명으로 저장된 .okm/.okw 는 파일이 안 바뀌었어도 내장 제목으로 다시 갱신한다
+                val lower = f.name.lowercase()
+                val okmTitleStale = st != null && (lower.endsWith(".okm") || lower.endsWith(".okw")) &&
+                    st.title == FileNameParser.stripExtension(f.name) && OkmFile.peekTitle(f) != null
+                if (st == null || st.modified != modified || st.size != size || okmTitleStale) {
                     val parsed = FileNameParser.parse(f.name)
                     if (parsed == null) parseFailed++
-                    val title = parsed?.title ?: FileNameParser.stripExtension(f.name)
+                    // 규약에 맞지 않는 .okm/.okw 는 파일 안에 들어 있는 제목을 쓴다 (예: A002.OKM → 59년왕십리)
+                    val okmTitle = if (parsed == null) OkmFile.peekTitle(f) else null
+                    val title = parsed?.title ?: okmTitle ?: FileNameParser.stripExtension(f.name)
                     val singer = parsed?.singer ?: ""
                     batch.add(
                         Song(
